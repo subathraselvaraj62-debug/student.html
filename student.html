@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>College Bus Live</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html,body{height:100%;margin:0;font-family:system-ui,sans-serif}
+    body{display:flex;flex-direction:column}
+    #info{padding:12px;background:#10231c;color:#f1f5ee;text-align:center}
+    #map{flex:1}
+  </style>
+</head>
+<body>
+  <div id="info">Waiting for the bus location...</div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDxYpHJX04020CIvy9AxtOBoLpEibfGGgI",
+      authDomain: "college-bus-tracker-365ab.firebaseapp.com",
+      databaseURL: "https://college-bus-tracker-365ab-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "college-bus-tracker-365ab",
+      storageBucket: "college-bus-tracker-365ab.firebasestorage.app",
+      messagingSenderId: "372348979584",
+      appId: "1:372348979584:web:012aea7873ab0672825965"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const map = L.map("map").setView([10.17, 77.85], 11);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    // Stops in route order. A stop left at 0, 0 is hidden until you add its numbers.
+    const stops = [
+      { name: "Nilakottai Bus Stand", lat: 10.1637566, lng: 77.8544067 },
+      { name: "Mariyamman Kovil", lat: 0, lng: 0 },
+      { name: "Ottupatti", lat: 0, lng: 0 },
+      { name: "Sempatti", lat: 10.286144, lng: 77.87658 },
+      { name: "Chinnalapatti", lat: 10.282526, lng: 77.928012 },
+      { name: "A. Vellodu", lat: 10.319334, lng: 77.952053 },
+      { name: "College", lat: 10.419491, lng: 78.046256 }
+    ];
+    const known = stops.filter(s => s.lat !== 0);
+    const route = known.map(s => [s.lat, s.lng]);
+    L.polyline(route, { color: "#1d6fb8", weight: 3, dashArray: "6 8" }).addTo(map);
+    known.forEach(s =>
+      L.marker([s.lat, s.lng]).addTo(map).bindPopup(s.name).bindTooltip(s.name));
+    map.fitBounds(route, { padding: [30, 30] });
+
+    let busMarker = null, lastTime = null;
+    db.ref("buses/bus1/current").on("value", (snap) => {
+      const d = snap.val();
+      if (!d) return;
+      const pos = [d.lat, d.lng];
+      lastTime = d.time;
+      if (!busMarker) {
+        busMarker = L.circleMarker(pos, { radius: 11, color: "#e4572e", fillColor: "#e4572e", fillOpacity: 0.9 }).addTo(map);
+        map.setView(pos, 14);
+      } else {
+        busMarker.setLatLng(pos);
+      }
+    });
+
+    setInterval(() => {
+      if (!lastTime) return;
+      const s = Math.round((Date.now() - lastTime) / 1000);
+      document.getElementById("info").textContent =
+        s > 60 ? "Bus offline? Last update " + Math.round(s / 60) + " min ago" : "Live: updated " + s + " sec ago";
+    }, 1000);
+  </script>
+</body>
+</html>
